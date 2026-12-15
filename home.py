@@ -18,7 +18,7 @@ st.set_page_config(
 # =====================================================
 
 BASE_DIR = Path(__file__).parent
-IMAGE_DIR = BASE_DIR / "images"
+IMAGE_DIR = BASE_DIR
 IMAGE_DIR.mkdir(exist_ok=True)
 
 def show_image(filename, caption="", height=None):
