@@ -19,7 +19,6 @@ pg = st.navigation(
     position="hidden"
 )
 
-# Styling
 st.html("""
 <style>
 .stApp {
@@ -27,7 +26,7 @@ st.html("""
 }
 
 header[data-testid="stHeader"] {
-    display: none;
+    display: none !important;
 }
 
 [data-testid="stMainBlockContainer"] {
@@ -35,10 +34,6 @@ header[data-testid="stHeader"] {
 }
 
 /* Desktop navigation */
-.desktop-menu {
-    display: block;
-}
-
 [data-testid="stPageLink"] {
     display: flex;
     justify-content: center;
@@ -62,44 +57,33 @@ header[data-testid="stHeader"] {
     box-shadow: 0 5px 15px rgba(40, 100, 150, 0.13);
 }
 
-/* Mobile menu */
-.mobile-menu {
-    display: none;
+/* Hide Streamlit sidebar toggle */
+[data-testid="stSidebarCollapsedControl"],
+[data-testid="stSidebarCollapseButton"],
+[data-testid="collapsedControl"] {
+    display: none !important;
 }
 
-/* Responsive layout */
+/* Hide mobile menu on desktop */
+.mobile-menu-wrapper {
+    display: none !important;
+}
+
+/* Mobile layout */
 @media (max-width: 768px) {
+
     [data-testid="stHorizontalBlock"]:has(
         [data-testid="stPageLink"]
     ) {
         display: none !important;
     }
 
-    .mobile-menu {
-        display: block;
+    .mobile-menu-wrapper {
+        display: block !important;
     }
 
     [data-testid="stMainBlockContainer"] {
         padding: 1rem 1rem 2rem 1rem;
-    }
-}
-/* Hide Streamlit's sidebar controls on desktop */
-@media (min-width: 769px) {
-    [data-testid="stSidebarCollapsedControl"],
-    [data-testid="stSidebarCollapseButton"],
-    [data-testid="collapsedControl"],
-    button[kind="header"],
-    [data-testid="stHeaderActionElements"] {
-        display: none !important;
-        visibility: hidden !important;
-        pointer-events: none !important;
-    }
-}
-
-/* Keep your custom mobile popover available */
-@media (max-width: 768px) {
-    .mobile-menu {
-        display: block !important;
     }
 }
 </style>
@@ -127,15 +111,17 @@ with login_col:
 with register_col:
     st.page_link(Register, label="Գրանցում")
 
-# Mobile navigation
-with st.container():
-    st.html('<div class="mobile-menu"></div>')
 
+# Mobile navigation
+# Put the popover inside a container we can identify.
+st.html('<div class="mobile-menu-wrapper">')
+
+with st.container():
     with st.popover("☰", use_container_width=False):
-        st.page_link(Home, label=" Գլխավոր էջ", use_container_width=True)
+        st.page_link(Home, label="Գլխավոր էջ", use_container_width=True)
         st.page_link(Chat, label="Խնդիրներ", use_container_width=True)
-        st.page_link(Ai, label=" AI օգնական", use_container_width=True)
-        st.page_link(Login, label=" Մուտք", use_container_width=True)
-        st.page_link(Register, label=" Գրանցում", use_container_width=True)
+        st.page_link(Ai, label="AI օգնական", use_container_width=True)
+        st.page_link(Login, label="Մուտք", use_container_width=True)
+        st.page_link(Register, label="Գրանցում", use_container_width=True)
 
 pg.run()
