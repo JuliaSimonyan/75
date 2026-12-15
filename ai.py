@@ -1,4 +1,5 @@
 
+import os
 import streamlit as st
 import requests
 
@@ -8,6 +9,7 @@ import requests
 
 st.set_page_config(
     page_title="Համայնքային AI օգնական",
+    page_icon="🌿",
     layout="wide",
     initial_sidebar_state="collapsed"
 )
@@ -16,12 +18,14 @@ st.set_page_config(
 # AI CONFIGURATION
 # =========================================================
 
-
 GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
+
 DEFAULT_GROQ_MODEL = "openai/gpt-oss-20b"
 
 DEFAULT_OLLAMA_MODEL = "llama3.2:1b"
 DEFAULT_OLLAMA_URL = "http://localhost:11434"
+
+PROVIDERS = ("Groq AI", "Ollama")
 
 
 class AIServiceError(Exception):
@@ -29,23 +33,89 @@ class AIServiceError(Exception):
     pass
 
 
-def get_secret(name, default=None):
-    try:
-        return st.secrets[name]
-    except Exception:
-        return default
+# =========================================================
+# SETTINGS
+# =========================================================
 
+def get_secret(name, default=None):
+    """Read configuration from Streamlit Secrets or environment."""
+
+    try:
+        value = st.secrets.get(name)
+        if value is not None:
+            return value
+    except Exception:
+        pass
+
+    return os.environ.get(name, default)
 
 
 def get_api_key():
-    try:
-        key = st.secrets.get("GROQ_API_KEY")
-        return str(key).strip() if key else None
-    except Exception:
+    key = get_secret("GROQ_API_KEY")
+
+    if not key:
         return None
 
+    return str(key).strip() or None
 
 
+def get_groq_model():
+    return str(
+        get_secret("GROQ_MODEL", DEFAULT_GROQ_MODEL)
+    ).strip()
+
+
+def get_ollama_model():
+    return str(
+        get_secret("OLLAMA_MODEL", DEFAULT_OLLAMA_MODEL)
+    ).strip()
+
+
+def get_ollama_url():
+    return str(
+        get_secret("OLLAMA_BASE_URL", DEFAULT_OLLAMA_URL)
+    ).strip().rstrip("/")
+
+
+# =========================================================
+# COMMON RESPONSE VALIDATION
+# =========================================================
+
+def extract_groq_answer(data):
+
+    try:
+        answer = data["choices"][0]["message"]["content"]
+
+        if not isinstance(answer, str) or not answer.strip():
+            raise ValueError("Empty response")
+
+        return answer.strip()
+
+    except (KeyError, IndexError, TypeError, ValueError):
+        raise AIServiceError(
+            "Groq-ը վերադարձրել է դատարկ կամ սխալ պատասխան։"
+        )
+
+
+def extract_ollama_answer(data):
+
+    try:
+        answer = data["message"]["content"]
+
+        if not isinstance(answer, str) or not answer.strip():
+            raise ValueError("Empty response")
+
+        return answer.strip()
+
+    except (KeyError, TypeError, ValueError):
+        raise AIServiceError(
+            "Ollama-ը վերադարձրել է դատարկ կամ սխալ պատասխան։"
+        )
+
+
+# =========================================================
+# GROQ API
+# =========================================================
 
 def groq_request(messages, max_tokens=1800):
 
@@ -53,8 +123,14 @@ def groq_request(messages, max_tokens=1800):
 
     if not api_key:
         raise AIServiceError(
-            "Groq API բանալին բացակայում է։ Ստուգիր Secrets-ը։"
+            "Groq API բանալին բացակայում է։ "
+            "Կարգավորիր GROQ_API_KEY-ը Streamlit Secrets-ում։"
         )
+
+    model = get_groq_model()
+
+    if not model:
+        raise AIServiceError("Groq մոդելի անունը նշված չէ։")
 
     headers = {
         "Authorization": f"Bearer {api_key}",
@@ -62,14 +138,15 @@ def groq_request(messages, max_tokens=1800):
     }
 
     payload = {
-        "model": DEFAULT_GROQ_MODEL,
+        "model": model,
         "messages": messages,
         "temperature": 0.3,
-        "max_tokens": max_tokens,
+        "max_completion_tokens": max_tokens,
         "stream": False
     }
 
     try:
+
         response = requests.post(
             GROQ_API_URL,
             headers=headers,
@@ -77,46 +154,82 @@ def groq_request(messages, max_tokens=1800):
             timeout=(15, 180)
         )
 
-        if not response.ok:
-            raise AIServiceError(
-                f"Groq API սխալ ({response.status_code}): "
-                f"{response.text[:700]}"
-            )
-
-        data = response.json()
-        return data["choices"][0]["message"]["content"].strip()
-
     except requests.exceptions.Timeout:
-        raise AIServiceError("Groq-ի պատասխանը ուշանում է։")
+        raise AIServiceError(
+            "Groq-ի պատասխանը ուշանում է։ Փորձիր կրկին։"
+        )
 
     except requests.exceptions.ConnectionError:
-        raise AIServiceError("Չհաջողվեց միանալ Groq սերվերին։")
+        raise AIServiceError(
+            "Չհաջողվեց միանալ Groq սերվերին։"
+        )
 
-    except AIServiceError:
-        raise
+    except requests.exceptions.RequestException as error:
+        raise AIServiceError(
+            f"Groq կապի սխալ՝ {error}"
+        )
 
-    except (KeyError, IndexError, TypeError, ValueError):
-        raise AIServiceError("Groq-ը վերադարձրել է սխալ պատասխան։")
+    # HTTP ERROR HANDLING
 
+    if response.status_code == 401:
+        raise AIServiceError(
+            "Groq API բանալին սխալ է կամ անվավեր։"
+        )
+
+    if response.status_code == 403:
+        raise AIServiceError(
+            "Groq-ը մերժել է հարցումը։ Ստուգիր API հասանելիությունը։"
+        )
+
+    if response.status_code == 404:
+        raise AIServiceError(
+            f"Groq մոդելը չի գտնվել՝ {model}։ "
+            "Ստուգիր մոդելի անունը։"
+        )
+
+    if response.status_code == 429:
+        raise AIServiceError(
+            "Groq-ի հարցումների սահմանաչափը լրացել է։ "
+            "Փորձիր ավելի ուշ։"
+        )
+
+    if not response.ok:
+        raise AIServiceError(
+            f"Groq API սխալ ({response.status_code}): "
+            f"{response.text[:500]}"
+        )
+
+    try:
+        data = response.json()
+
+    except ValueError:
+        raise AIServiceError(
+            "Groq-ը վերադարձրել է անվավեր JSON պատասխան։"
+        )
+
+    return extract_groq_answer(data)
 
 
 # =========================================================
-# OLLAMA REQUEST
+# OLLAMA API
 # =========================================================
 
 def ollama_request(messages, max_tokens=1800):
 
-    base_url = get_secret(
-        "OLLAMA_BASE_URL",
-        DEFAULT_OLLAMA_URL
-    )
+    base_url = get_ollama_url()
+    model = get_ollama_model()
 
-    model = get_secret(
-        "OLLAMA_MODEL",
-        DEFAULT_OLLAMA_MODEL
-    )
+    if not base_url:
+        raise AIServiceError(
+            "Ollama սերվերի հասցեն կարգավորված չէ։"
+        )
 
-    url = f"{str(base_url).rstrip('/')}/api/chat"
+    if not model:
+        raise AIServiceError(
+            "Ollama մոդելի անունը նշված չէ։"
+        )
+
+    url = f"{base_url}/api/chat"
 
     payload = {
         "model": model,
@@ -129,6 +242,7 @@ def ollama_request(messages, max_tokens=1800):
     }
 
     try:
+
         response = requests.post(
             url,
             json=payload,
@@ -137,40 +251,48 @@ def ollama_request(messages, max_tokens=1800):
 
     except requests.exceptions.Timeout:
         raise AIServiceError(
-            "Ollama-ի պատասխանը ուշանում է։ "
-            "Ստուգիր՝ արդյոք մոդելը աշխատում է։"
+            "Ollama-ի պատասխանը ուշանում է։"
         )
 
     except requests.exceptions.ConnectionError:
         raise AIServiceError(
             "Չհաջողվեց միանալ Ollama-ին։ "
-            "Ստուգիր Ollama-ի գործարկումը և հասցեն։"
+            "Ստուգիր սերվերի հասցեն և հասանելիությունը։"
         )
 
     except requests.exceptions.RequestException as error:
         raise AIServiceError(
-            f"Ollama հարցման սխալ՝ {error}"
+            f"Ollama կապի սխալ՝ {error}"
+        )
+
+    # HTTP ERROR HANDLING
+
+    if response.status_code == 404:
+        raise AIServiceError(
+            f"Ollama մոդելը չի գտնվել՝ {model}։ "
+            "Ստուգիր մոդելի առկայությունը սերվերում։"
+        )
+
+    if response.status_code == 400:
+        raise AIServiceError(
+            f"Ollama-ը մերժել է հարցումը՝ {response.text[:500]}"
         )
 
     if not response.ok:
         raise AIServiceError(
-            f"Ollama API սխալ ({response.status_code})։ "
-            f"Մանրամասներ՝ {response.text[:700]}"
+            f"Ollama API սխալ ({response.status_code}): "
+            f"{response.text[:500]}"
         )
 
     try:
         data = response.json()
-        answer = data["message"]["content"]
 
-        if not answer:
-            raise ValueError("Empty response")
-
-        return answer.strip()
-
-    except (ValueError, KeyError, TypeError):
+    except ValueError:
         raise AIServiceError(
-            "Ollama-ը վերադարձրել է սխալ պատասխանի ձևաչափ։"
+            "Ollama-ը վերադարձրել է անվավեր JSON պատասխան։"
         )
+
+    return extract_ollama_answer(data)
 
 
 # =========================================================
@@ -179,13 +301,23 @@ def ollama_request(messages, max_tokens=1800):
 
 def ai_request(provider, messages, max_tokens=1800):
 
-    if provider == "Groq AI":
+    if not isinstance(provider, str):
+        raise AIServiceError(
+            "AI ծառայության ընտրությունը սխալ է։"
+        )
+
+    provider = provider.strip().casefold()
+
+    if provider == "groq ai".casefold():
         return groq_request(messages, max_tokens)
 
-    if provider == "Ollama":
+    if provider == "ollama":
         return ollama_request(messages, max_tokens)
 
-    raise AIServiceError("Ընտրված AI ծառայությունը ճանաչված չէ։")
+    raise AIServiceError(
+        f"Չճանաչված AI ծառայություն՝ {provider}։ "
+        f"Հասանելի ծառայություններ՝ {', '.join(PROVIDERS)}։"
+    )
 
 
 # =========================================================
@@ -334,23 +466,34 @@ Rules:
 
 def process_question(question, provider):
 
-    # Step 1: Armenian -> English
+    if not question or not question.strip():
+        raise AIServiceError("Հարցը դատարկ է։")
+
+    # STEP 1: Armenian -> English
+
     english_question = translate_to_english(
-        question,
+        question.strip(),
         provider
     )
 
-    # Step 2: Analyze and solve in English
+    # STEP 2: Community problem analysis
+
     english_answer = solve_community_problem(
         english_question,
         provider
     )
 
-    # Step 3: English -> Armenian
+    # STEP 3: English -> Armenian
+
     armenian_answer = translate_to_armenian(
         english_answer,
         provider
     )
+
+    if not armenian_answer.strip():
+        raise AIServiceError(
+            "Չհաջողվեց ստանալ վերջնական պատասխանը։"
+        )
 
     return armenian_answer
 
@@ -557,7 +700,7 @@ div.stButton > button:hover,
 st.html("""
 <div class="top-banner">
     <span class="brand">
-         Մեր համայնքը՝ մեր ապագան
+        🌿 Մեր համայնքը՝ մեր ապագան
     </span>
 
     <span class="sub">
@@ -624,6 +767,11 @@ else:
         with st.chat_message("assistant"):
             st.write(item["answer"])
 
+            if item.get("provider"):
+                st.caption(
+                    f"AI ծառայություն՝ {item['provider']}"
+                )
+
 
 st.divider()
 
@@ -632,14 +780,21 @@ st.divider()
 # QUESTION FORM
 # =========================================================
 
-st.header(" Ներկայացրու քո հարցը")
+st.header("✍️ Ներկայացրու քո հարցը")
 
-with st.form("community_ai_form", clear_on_submit=True):
+with st.form(
+    "community_ai_form",
+    clear_on_submit=True
+):
 
     provider = st.selectbox(
         "Ընտրիր AI ծառայությունը",
-        ["Grok AI", "Ollama"],
-        help="Grok-ը աշխատում է xAI API-ով, իսկ Ollama-ն՝ իր սերվերով։"
+        options=list(PROVIDERS),
+        index=0,
+        help=(
+            "Groq-ը աշխատում է Groq API-ով, "
+            "իսկ Ollama-ն՝ իր հասանելի սերվերով։"
+        )
     )
 
     question = st.text_area(
@@ -652,7 +807,7 @@ with st.form("community_ai_form", clear_on_submit=True):
     )
 
     submitted = st.form_submit_button(
-        " Հարցնել AI օգնականին",
+        "🌿 Հարցնել AI օգնականին",
         use_container_width=True
     )
 
@@ -663,7 +818,7 @@ with st.form("community_ai_form", clear_on_submit=True):
 
 if submitted:
 
-    if not question.strip():
+    if not question or not question.strip():
 
         st.warning("Խնդրում ենք գրել ձեր հարցը։")
 
@@ -672,7 +827,7 @@ if submitted:
         try:
 
             with st.spinner(
-                f"{provider}-ը վերլուծում է հարցը և պատրաստում պատասխանը..."
+                f"{provider}-ը վերլուծում է հարցը..."
             ):
 
                 answer = process_question(
@@ -687,16 +842,17 @@ if submitted:
             })
 
             st.success("Պատասխանը պատրաստ է։")
+
             st.rerun()
 
         except AIServiceError as error:
 
             st.error(str(error))
 
-        except Exception as error:
-
+        except Exception:
             st.error(
-                f"Անսպասելի սխալ առաջացավ՝ {error}"
+                "Անսպասելի սխալ առաջացավ։ "
+                "Ստուգիր կարգավորումները և կրկին փորձիր։"
             )
 
 
@@ -709,6 +865,7 @@ if st.session_state.chat_history:
     if st.button("🗑 Մաքրել զրույցը"):
 
         st.session_state.chat_history = []
+
         st.rerun()
 
 
@@ -719,7 +876,7 @@ if st.session_state.chat_history:
 st.html("""
 <div class="custom-footer">
 
-    <h3> Մեր համայնքը՝ մեր ապագան</h3>
+    <h3>🌿 Մեր համայնքը՝ մեր ապագան</h3>
 
     <p>
         Միասին կարող ենք գտնել լուծումներ և ստեղծել փոփոխություններ։
