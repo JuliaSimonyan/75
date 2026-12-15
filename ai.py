@@ -16,9 +16,10 @@ st.set_page_config(
 # AI CONFIGURATION
 # =========================================================
 
-GROK_API_URL = "https://api.x.ai/v1/chat/completions"
 
-DEFAULT_GROK_MODEL = "grok-4.7"
+GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
+DEFAULT_GROQ_MODEL = "openai/gpt-oss-20b"
+
 DEFAULT_OLLAMA_MODEL = "llama3.2:1b"
 DEFAULT_OLLAMA_URL = "http://localhost:11434"
 
@@ -35,32 +36,25 @@ def get_secret(name, default=None):
         return default
 
 
+
 def get_api_key():
-    key = get_secret("XAI_API_KEY")
-
-    if not key:
-        xai_settings = get_secret("xai", {})
-        if isinstance(xai_settings, dict):
-            key = xai_settings.get("api_key")
-
-    return str(key).strip() if key else None
+    try:
+        key = st.secrets.get("GROQ_API_KEY")
+        return str(key).strip() if key else None
+    except Exception:
+        return None
 
 
-# =========================================================
-# GROK REQUEST
-# =========================================================
 
-def grok_request(messages, max_tokens=1800):
+
+def groq_request(messages, max_tokens=1800):
 
     api_key = get_api_key()
 
     if not api_key:
         raise AIServiceError(
-            "Grok API բանալին բացակայում է։ "
-            "Ստուգիր Streamlit Secrets-ը։"
+            "Groq API բանալին բացակայում է։ Ստուգիր Secrets-ը։"
         )
-
-    model = get_secret("XAI_MODEL", DEFAULT_GROK_MODEL)
 
     headers = {
         "Authorization": f"Bearer {api_key}",
@@ -68,60 +62,42 @@ def grok_request(messages, max_tokens=1800):
     }
 
     payload = {
-        "model": model,
+        "model": DEFAULT_GROQ_MODEL,
         "messages": messages,
         "temperature": 0.3,
-        "max_completion_tokens": max_tokens,
+        "max_tokens": max_tokens,
         "stream": False
     }
 
     try:
         response = requests.post(
-            GROK_API_URL,
+            GROQ_API_URL,
             headers=headers,
             json=payload,
             timeout=(15, 180)
         )
 
+        if not response.ok:
+            raise AIServiceError(
+                f"Groq API սխալ ({response.status_code}): "
+                f"{response.text[:700]}"
+            )
+
+        data = response.json()
+        return data["choices"][0]["message"]["content"].strip()
+
     except requests.exceptions.Timeout:
-        raise AIServiceError(
-            "Grok ծառայության պատասխանը ուշանում է։ "
-            "Փորձիր կրկին մի փոքր ուշ։"
-        )
+        raise AIServiceError("Groq-ի պատասխանը ուշանում է։")
 
     except requests.exceptions.ConnectionError:
-        raise AIServiceError(
-            "Չհաջողվեց կապ հաստատել Grok սերվերի հետ։ "
-            "Ստուգիր ինտերնետային կապը։"
-        )
+        raise AIServiceError("Չհաջողվեց միանալ Groq սերվերին։")
 
-    except requests.exceptions.RequestException as error:
-        raise AIServiceError(
-            f"Grok հարցման սխալ՝ {error}"
-        )
+    except AIServiceError:
+        raise
 
-    if not response.ok:
-        # Do not display the API key or request headers.
-        details = response.text[:700]
+    except (KeyError, IndexError, TypeError, ValueError):
+        raise AIServiceError("Groq-ը վերադարձրել է սխալ պատասխան։")
 
-        raise AIServiceError(
-            f"Grok API սխալ ({response.status_code})։ "
-            f"Մանրամասներ՝ {details}"
-        )
-
-    try:
-        data = response.json()
-        answer = data["choices"][0]["message"]["content"]
-
-        if not answer:
-            raise ValueError("Empty response")
-
-        return answer.strip()
-
-    except (ValueError, KeyError, IndexError, TypeError):
-        raise AIServiceError(
-            "Grok-ը պատասխանել է, բայց պատասխանի ձևաչափը սխալ է։"
-        )
 
 
 # =========================================================
@@ -203,8 +179,8 @@ def ollama_request(messages, max_tokens=1800):
 
 def ai_request(provider, messages, max_tokens=1800):
 
-    if provider == "Grok AI":
-        return grok_request(messages, max_tokens)
+    if provider == "Groq AI":
+        return groq_request(messages, max_tokens)
 
     if provider == "Ollama":
         return ollama_request(messages, max_tokens)
