@@ -20,6 +20,7 @@ pg = st.navigation(
 )
 
 st.html("""
+
 <style>
 .stApp {
     background: #eaf6ff;
@@ -57,28 +58,29 @@ header[data-testid="stHeader"] {
     box-shadow: 0 5px 15px rgba(40, 100, 150, 0.13);
 }
 
-/* Hide Streamlit sidebar toggle */
+/* Hide Streamlit sidebar controls */
 [data-testid="stSidebarCollapsedControl"],
 [data-testid="stSidebarCollapseButton"],
 [data-testid="collapsedControl"] {
     display: none !important;
 }
 
-/* Hide mobile menu on desktop */
-.mobile-menu-wrapper {
-    display: none !important;
+/* Hide the custom hamburger popover on desktop */
+@media (min-width: 769px) {
+    [data-testid="stPopover"] {
+        display: none !important;
+    }
 }
 
-/* Mobile layout */
+/* Mobile */
 @media (max-width: 768px) {
-
     [data-testid="stHorizontalBlock"]:has(
         [data-testid="stPageLink"]
     ) {
         display: none !important;
     }
 
-    .mobile-menu-wrapper {
+    [data-testid="stPopover"] {
         display: block !important;
     }
 
@@ -87,6 +89,7 @@ header[data-testid="stHeader"] {
     }
 }
 </style>
+
 """)
 
 # Desktop navigation
@@ -114,7 +117,6 @@ with register_col:
 
 # Mobile navigation
 # Put the popover inside a container we can identify.
-st.html('<div class="mobile-menu-wrapper">')
 
 with st.container():
     with st.popover("☰", use_container_width=False):
