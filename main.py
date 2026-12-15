@@ -84,17 +84,31 @@ header[data-testid="stHeader"] {
     }
 }
 /* Hide sidebar toggle on large screens */
-@media (min-width: 769px) {
-    [data-testid="stSidebarCollapsedControl"] {
-        display: none !important;
-    }
+/* Hide Streamlit sidebar toggle on all screen sizes */
+[data-testid="stSidebarCollapsedControl"],
+[data-testid="stSidebarCollapseButton"] {
+    display: none !important;
 }
 
-/* Show sidebar toggle on mobile/tablet */
+/* Mobile menu hidden on desktop */
+.mobile-menu {
+    display: none;
+}
+
+/* Mobile layout */
 @media (max-width: 768px) {
-    [data-testid="stSidebarCollapsedControl"] {
-        display: flex !important;
-        visibility: visible !important;
+    [data-testid="stHorizontalBlock"]:has(
+        [data-testid="stPageLink"]
+    ) {
+        display: none !important;
+    }
+
+    .mobile-menu {
+        display: block;
+    }
+
+    [data-testid="stMainBlockContainer"] {
+        padding: 1rem 1rem 2rem 1rem;
     }
 }
 </style>
