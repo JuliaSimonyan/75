@@ -83,32 +83,23 @@ header[data-testid="stHeader"] {
         padding: 1rem 1rem 2rem 1rem;
     }
 }
-/* Hide sidebar toggle on large screens */
-/* Hide Streamlit sidebar toggle on all screen sizes */
-[data-testid="stSidebarCollapsedControl"],
-[data-testid="stSidebarCollapseButton"] {
-    display: none !important;
-}
-
-/* Mobile menu hidden on desktop */
-.mobile-menu {
-    display: none;
-}
-
-/* Mobile layout */
-@media (max-width: 768px) {
-    [data-testid="stHorizontalBlock"]:has(
-        [data-testid="stPageLink"]
-    ) {
+/* Hide Streamlit's sidebar controls on desktop */
+@media (min-width: 769px) {
+    [data-testid="stSidebarCollapsedControl"],
+    [data-testid="stSidebarCollapseButton"],
+    [data-testid="collapsedControl"],
+    button[kind="header"],
+    [data-testid="stHeaderActionElements"] {
         display: none !important;
+        visibility: hidden !important;
+        pointer-events: none !important;
     }
+}
 
+/* Keep your custom mobile popover available */
+@media (max-width: 768px) {
     .mobile-menu {
-        display: block;
-    }
-
-    [data-testid="stMainBlockContainer"] {
-        padding: 1rem 1rem 2rem 1rem;
+        display: block !important;
     }
 }
 </style>
