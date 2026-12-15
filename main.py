@@ -83,6 +83,20 @@ header[data-testid="stHeader"] {
         padding: 1rem 1rem 2rem 1rem;
     }
 }
+/* Hide sidebar toggle on large screens */
+@media (min-width: 769px) {
+    [data-testid="stSidebarCollapsedControl"] {
+        display: none !important;
+    }
+}
+
+/* Show sidebar toggle on mobile/tablet */
+@media (max-width: 768px) {
+    [data-testid="stSidebarCollapsedControl"] {
+        display: flex !important;
+        visibility: visible !important;
+    }
+}
 </style>
 """)
 
