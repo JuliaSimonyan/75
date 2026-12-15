@@ -8,44 +8,59 @@ import requests
 
 st.set_page_config(
     page_title="Համայնքային AI օգնական",
-    page_icon="🌿",
     layout="wide",
     initial_sidebar_state="collapsed"
 )
 
 # =========================================================
-# GROK API CONFIGURATION
+# AI CONFIGURATION
 # =========================================================
 
-API_URL = "https://api.x.ai/v1/chat/completions"
-MODEL = "grok-4.7"
+GROK_API_URL = "https://api.x.ai/v1/chat/completions"
+
+DEFAULT_GROK_MODEL = "grok-4.7"
+DEFAULT_OLLAMA_MODEL = "llama3.2:1b"
+DEFAULT_OLLAMA_URL = "http://localhost:11434"
+
+
+class AIServiceError(Exception):
+    """Readable errors from AI providers."""
+    pass
+
+
+def get_secret(name, default=None):
+    try:
+        return st.secrets[name]
+    except Exception:
+        return default
 
 
 def get_api_key():
-    """Read the API key securely from Streamlit Secrets."""
+    key = get_secret("XAI_API_KEY")
 
-    try:
-        key = st.secrets.get("XAI_API_KEY")
-
-        if not key:
-            xai_settings = st.secrets.get("xai", {})
+    if not key:
+        xai_settings = get_secret("xai", {})
+        if isinstance(xai_settings, dict):
             key = xai_settings.get("api_key")
 
-        return key
+    return str(key).strip() if key else None
 
-    except Exception:
-        return None
 
+# =========================================================
+# GROK REQUEST
+# =========================================================
 
 def grok_request(messages, max_tokens=1800):
-    """Send a request to the official xAI API."""
 
     api_key = get_api_key()
 
     if not api_key:
-        raise ValueError(
-            "API key is missing. Configure XAI_API_KEY in Streamlit Secrets."
+        raise AIServiceError(
+            "Grok API բանալին բացակայում է։ "
+            "Ստուգիր Streamlit Secrets-ը։"
         )
+
+    model = get_secret("XAI_MODEL", DEFAULT_GROK_MODEL)
 
     headers = {
         "Authorization": f"Bearer {api_key}",
@@ -53,32 +68,155 @@ def grok_request(messages, max_tokens=1800):
     }
 
     payload = {
-        "model": MODEL,
+        "model": model,
         "messages": messages,
         "temperature": 0.3,
-        "max_tokens": max_tokens,
+        "max_completion_tokens": max_tokens,
         "stream": False
     }
 
-    response = requests.post(
-        API_URL,
-        headers=headers,
-        json=payload,
-        timeout=120
+    try:
+        response = requests.post(
+            GROK_API_URL,
+            headers=headers,
+            json=payload,
+            timeout=(15, 180)
+        )
+
+    except requests.exceptions.Timeout:
+        raise AIServiceError(
+            "Grok ծառայության պատասխանը ուշանում է։ "
+            "Փորձիր կրկին մի փոքր ուշ։"
+        )
+
+    except requests.exceptions.ConnectionError:
+        raise AIServiceError(
+            "Չհաջողվեց կապ հաստատել Grok սերվերի հետ։ "
+            "Ստուգիր ինտերնետային կապը։"
+        )
+
+    except requests.exceptions.RequestException as error:
+        raise AIServiceError(
+            f"Grok հարցման սխալ՝ {error}"
+        )
+
+    if not response.ok:
+        # Do not display the API key or request headers.
+        details = response.text[:700]
+
+        raise AIServiceError(
+            f"Grok API սխալ ({response.status_code})։ "
+            f"Մանրամասներ՝ {details}"
+        )
+
+    try:
+        data = response.json()
+        answer = data["choices"][0]["message"]["content"]
+
+        if not answer:
+            raise ValueError("Empty response")
+
+        return answer.strip()
+
+    except (ValueError, KeyError, IndexError, TypeError):
+        raise AIServiceError(
+            "Grok-ը պատասխանել է, բայց պատասխանի ձևաչափը սխալ է։"
+        )
+
+
+# =========================================================
+# OLLAMA REQUEST
+# =========================================================
+
+def ollama_request(messages, max_tokens=1800):
+
+    base_url = get_secret(
+        "OLLAMA_BASE_URL",
+        DEFAULT_OLLAMA_URL
     )
 
-    response.raise_for_status()
+    model = get_secret(
+        "OLLAMA_MODEL",
+        DEFAULT_OLLAMA_MODEL
+    )
 
-    data = response.json()
+    url = f"{str(base_url).rstrip('/')}/api/chat"
 
-    return data["choices"][0]["message"]["content"].strip()
+    payload = {
+        "model": model,
+        "messages": messages,
+        "stream": False,
+        "options": {
+            "temperature": 0.3,
+            "num_predict": max_tokens
+        }
+    }
+
+    try:
+        response = requests.post(
+            url,
+            json=payload,
+            timeout=(15, 240)
+        )
+
+    except requests.exceptions.Timeout:
+        raise AIServiceError(
+            "Ollama-ի պատասխանը ուշանում է։ "
+            "Ստուգիր՝ արդյոք մոդելը աշխատում է։"
+        )
+
+    except requests.exceptions.ConnectionError:
+        raise AIServiceError(
+            "Չհաջողվեց միանալ Ollama-ին։ "
+            "Ստուգիր Ollama-ի գործարկումը և հասցեն։"
+        )
+
+    except requests.exceptions.RequestException as error:
+        raise AIServiceError(
+            f"Ollama հարցման սխալ՝ {error}"
+        )
+
+    if not response.ok:
+        raise AIServiceError(
+            f"Ollama API սխալ ({response.status_code})։ "
+            f"Մանրամասներ՝ {response.text[:700]}"
+        )
+
+    try:
+        data = response.json()
+        answer = data["message"]["content"]
+
+        if not answer:
+            raise ValueError("Empty response")
+
+        return answer.strip()
+
+    except (ValueError, KeyError, TypeError):
+        raise AIServiceError(
+            "Ollama-ը վերադարձրել է սխալ պատասխանի ձևաչափ։"
+        )
 
 
 # =========================================================
-# AI TRANSLATION AND PROBLEM-SOLVING PIPELINE
+# COMMON AI FUNCTION
 # =========================================================
 
-def translate_to_english(armenian_question):
+def ai_request(provider, messages, max_tokens=1800):
+
+    if provider == "Grok AI":
+        return grok_request(messages, max_tokens)
+
+    if provider == "Ollama":
+        return ollama_request(messages, max_tokens)
+
+    raise AIServiceError("Ընտրված AI ծառայությունը ճանաչված չէ։")
+
+
+# =========================================================
+# TRANSLATION: ARMENIAN -> ENGLISH
+# =========================================================
+
+def translate_to_english(question, provider):
 
     messages = [
         {
@@ -98,37 +236,38 @@ Rules:
         },
         {
             "role": "user",
-            "content": armenian_question
+            "content": question
         }
     ]
 
-    return grok_request(messages, max_tokens=1000)
+    return ai_request(provider, messages, 1000)
 
 
-def solve_community_problem(english_question):
+# =========================================================
+# COMMUNITY PROBLEM SOLVING
+# =========================================================
+
+def solve_community_problem(question, provider):
 
     messages = [
         {
             "role": "system",
             "content": """
-You are an expert AI assistant specializing in community
+You are an AI assistant specializing in community
 development and community problem-solving.
+
+Think and write entirely in ENGLISH.
 
 Your task is to help residents understand and address
 problems in their neighborhoods and communities.
 
-IMPORTANT LANGUAGE RULE:
-Think, reason, and write your entire response in ENGLISH.
-The final response will be translated into Armenian separately.
-
 YOUR RESPONSIBILITIES:
 
 1. Understand the community problem.
-2. Identify its possible causes.
+2. Identify possible causes.
 3. Explain why the problem matters to residents.
 4. Suggest realistic and practical solutions.
-5. Identify the appropriate people or organizations
-   that could help, such as:
+5. Identify people or organizations that could help:
    - Local municipality
    - Community administration
    - Relevant public services
@@ -155,35 +294,35 @@ Give a short action plan.
 
 IMPORTANT RULES:
 
-- Answer specifically about community development.
-- Do not invent local laws, municipal decisions,
-  budgets, contacts, or official procedures.
-- Clearly distinguish suggestions from verified facts.
-- Do not claim that you have contacted authorities
-  or personally resolved a problem.
+- Focus on community development.
+- Do not invent laws, budgets, contacts or official procedures.
+- Distinguish suggestions from verified facts.
+- Do not claim to have contacted authorities.
 - Never encourage dangerous activities or unauthorized
   repairs of public infrastructure.
-- Encourage residents to involve appropriate adults
-  and responsible public authorities when necessary.
+- Encourage residents to involve responsible adults
+  and appropriate public authorities when necessary.
 - If the question is unclear, ask for clarification.
-- If the question is unrelated to community issues,
-  politely explain your specialization.
-- Be constructive, respectful, and easy to understand.
-- Avoid unnecessary technical language.
-
-Return the complete answer in ENGLISH only.
+- If unrelated to community issues, politely explain
+  your specialization.
+- Be constructive, respectful and easy to understand.
+- Return the complete answer in ENGLISH only.
 """
         },
         {
             "role": "user",
-            "content": english_question
+            "content": question
         }
     ]
 
-    return grok_request(messages, max_tokens=2200)
+    return ai_request(provider, messages, 2200)
 
 
-def translate_to_armenian(english_answer):
+# =========================================================
+# TRANSLATION: ENGLISH -> ARMENIAN
+# =========================================================
+
+def translate_to_armenian(answer, provider):
 
     messages = [
         {
@@ -192,7 +331,7 @@ def translate_to_armenian(english_answer):
 You are a professional English-to-Armenian translator.
 
 Translate the entire English response into natural,
-fluent, grammatically correct Eastern Armenian.
+fluent and grammatically correct Eastern Armenian.
 
 Rules:
 - Preserve the complete meaning.
@@ -206,35 +345,42 @@ Rules:
         },
         {
             "role": "user",
-            "content": english_answer
+            "content": answer
         }
     ]
 
-    return grok_request(messages, max_tokens=2500)
+    return ai_request(provider, messages, 2500)
 
 
-def process_question(armenian_question):
+# =========================================================
+# COMPLETE QUESTION PIPELINE
+# =========================================================
 
-    # STEP 1: Armenian -> English
+def process_question(question, provider):
+
+    # Step 1: Armenian -> English
     english_question = translate_to_english(
-        armenian_question
+        question,
+        provider
     )
 
-    # STEP 2: Solve the problem in English
+    # Step 2: Analyze and solve in English
     english_answer = solve_community_problem(
-        english_question
+        english_question,
+        provider
     )
 
-    # STEP 3: English -> Armenian
+    # Step 3: English -> Armenian
     armenian_answer = translate_to_armenian(
-        english_answer
+        english_answer,
+        provider
     )
 
     return armenian_answer
 
 
 # =========================================================
-# CUSTOM DESIGN
+# DESIGN
 # =========================================================
 
 st.html("""
@@ -250,7 +396,6 @@ st.html("""
     --green: #2a5a40;
     --green-dark: #234b34;
     --green-title: #285239;
-    --blue-soft: #d4e5eb;
     --input-bg: #edf1eb;
 }
 
@@ -270,15 +415,11 @@ footer {
     display: none;
 }
 
-/* FULL WIDTH */
-
 .block-container {
     max-width: 100% !important;
     width: 100% !important;
     padding: 2rem 5% 3rem 5% !important;
 }
-
-/* TOP BANNER */
 
 .top-banner {
     background: var(--banner);
@@ -304,8 +445,6 @@ footer {
     color: #526052;
     font-size: 14px;
 }
-
-/* HEADINGS */
 
 h1, h2, h3 {
     color: var(--green-title) !important;
@@ -333,19 +472,6 @@ hr {
     border-color: #c7d4c1 !important;
     margin: 32px 0 !important;
 }
-
-/* INTRODUCTION */
-
-.intro-card {
-    background: var(--card);
-    border: 1px solid var(--card-border);
-    border-radius: 18px;
-    padding: 25px 30px;
-    margin-bottom: 20px;
-    box-shadow: 0 5px 15px rgba(42,90,64,.05);
-}
-
-/* CHAT INPUT */
 
 [data-testid="stForm"] {
     background: var(--card);
@@ -378,8 +504,6 @@ textarea {
     box-shadow: 0 0 0 3px rgba(42,90,64,.13) !important;
 }
 
-/* BUTTONS */
-
 div.stButton > button,
 [data-testid="stFormSubmitButton"] button {
     background: var(--green) !important;
@@ -397,20 +521,6 @@ div.stButton > button:hover,
     transform: translateY(-2px);
 }
 
-/* ANSWER CARD */
-
-.answer-card {
-    background: var(--card);
-    border: 1px solid var(--card-border);
-    border-left: 5px solid var(--green);
-    border-radius: 16px;
-    padding: 25px;
-    margin: 15px 0;
-    box-shadow: 0 5px 15px rgba(42,90,64,.06);
-}
-
-/* CHAT MESSAGES */
-
 [data-testid="stChatMessage"] {
     background: var(--card);
     border: 1px solid var(--card-border);
@@ -419,14 +529,10 @@ div.stButton > button:hover,
     margin-bottom: 15px;
 }
 
-/* ALERTS */
-
 [data-testid="stAlert"] {
     border-radius: 12px;
     border: none;
 }
-
-/* FOOTER */
 
 .custom-footer {
     text-align: center;
@@ -440,8 +546,6 @@ div.stButton > button:hover,
     color: var(--green-title);
     font-size: 1.5rem;
 }
-
-/* RESPONSIVE */
 
 @media (max-width: 768px) {
 
@@ -477,7 +581,7 @@ div.stButton > button:hover,
 st.html("""
 <div class="top-banner">
     <span class="brand">
-        🌿 Մեր համայնքը՝ մեր ապագան
+         Մեր համայնքը՝ մեր ապագան
     </span>
 
     <span class="sub">
@@ -488,7 +592,7 @@ st.html("""
 
 
 # =========================================================
-# PAGE INTRODUCTION
+# INTRODUCTION
 # =========================================================
 
 st.title("Համայնքային AI օգնական")
@@ -530,8 +634,6 @@ st.header("💬 Մեր զրույցը")
 
 if not st.session_state.chat_history:
 
-    st.markdown = st.write
-
     st.info(
         "Դեռ հարցեր չկան։ Գրիր քո առաջին հարցը և սկսիր զրույցը։"
     )
@@ -554,9 +656,15 @@ st.divider()
 # QUESTION FORM
 # =========================================================
 
-st.header("✍️ Ներկայացրու քո հարցը")
+st.header(" Ներկայացրու քո հարցը")
 
 with st.form("community_ai_form", clear_on_submit=True):
+
+    provider = st.selectbox(
+        "Ընտրիր AI ծառայությունը",
+        ["Grok AI", "Ollama"],
+        help="Grok-ը աշխատում է xAI API-ով, իսկ Ollama-ն՝ իր սերվերով։"
+    )
 
     question = st.text_area(
         "Քո հարցը կամ համայնքային խնդիրը",
@@ -568,7 +676,7 @@ with st.form("community_ai_form", clear_on_submit=True):
     )
 
     submitted = st.form_submit_button(
-        "🌿 Հարցնել AI օգնականին",
+        " Հարցնել AI օգնականին",
         use_container_width=True
     )
 
@@ -588,54 +696,31 @@ if submitted:
         try:
 
             with st.spinner(
-                "AI օգնականը վերլուծում է հարցը և պատրաստում պատասխանը..."
+                f"{provider}-ը վերլուծում է հարցը և պատրաստում պատասխանը..."
             ):
 
                 answer = process_question(
-                    question.strip()
+                    question.strip(),
+                    provider
                 )
 
             st.session_state.chat_history.append({
                 "question": question.strip(),
-                "answer": answer
+                "answer": answer,
+                "provider": provider
             })
 
             st.success("Պատասխանը պատրաստ է։")
-
             st.rerun()
 
-        except ValueError:
+        except AIServiceError as error:
+
+            st.error(str(error))
+
+        except Exception as error:
 
             st.error(
-                "API բանալին կարգավորված չէ։ "
-                "Խնդրում ենք ստուգել Streamlit Secrets-ը։"
-            )
-
-        except requests.Timeout:
-
-            st.error(
-                "AI ծառայությունը երկար ժամանակ չի պատասխանում։ "
-                "Խնդրում ենք փորձել ավելի ուշ։"
-            )
-
-        except requests.RequestException:
-
-            st.error(
-                "Չհաջողվեց միանալ Grok AI ծառայությանը։ "
-                "Ստուգեք ինտերնետային կապը և API կարգավորումները։"
-            )
-
-        except (KeyError, IndexError, TypeError, ValueError) as error:
-
-            st.error(
-                "AI պատասխանը մշակելիս սխալ առաջացավ։ "
-                "Խնդրում ենք կրկին փորձել։"
-            )
-
-        except Exception:
-
-            st.error(
-                "Անսպասելի սխալ առաջացավ։ Խնդրում ենք կրկին փորձել։"
+                f"Անսպասելի սխալ առաջացավ՝ {error}"
             )
 
 
@@ -648,7 +733,6 @@ if st.session_state.chat_history:
     if st.button("🗑 Մաքրել զրույցը"):
 
         st.session_state.chat_history = []
-
         st.rerun()
 
 
@@ -659,9 +743,11 @@ if st.session_state.chat_history:
 st.html("""
 <div class="custom-footer">
 
-    <h3>🌿 Մեր համայնքը՝ մեր ապագան</h3>
+    <h3> Մեր համայնքը՝ մեր ապագան</h3>
 
-    <p>Միասին կարող ենք գտնել լուծումներ և ստեղծել փոփոխություններ։</p>
+    <p>
+        Միասին կարող ենք գտնել լուծումներ և ստեղծել փոփոխություններ։
+    </p>
 
     <small>Համայնքային AI օգնական</small>
 
