@@ -9,7 +9,7 @@ import requests
 
 st.set_page_config(
     page_title="Համայնքային AI օգնական",
-    page_icon="🌿",
+    page_icon="",
     layout="wide",
     initial_sidebar_state="collapsed"
 )
@@ -700,7 +700,7 @@ div.stButton > button:hover,
 st.html("""
 <div class="top-banner">
     <span class="brand">
-        🌿 Մեր համայնքը՝ մեր ապագան
+         Մեր համայնքը՝ մեր ապագան
     </span>
 
     <span class="sub">
@@ -749,7 +749,7 @@ if "chat_history" not in st.session_state:
 # CHAT HISTORY
 # =========================================================
 
-st.header("💬 Մեր զրույցը")
+st.header(" Մեր զրույցը")
 
 if not st.session_state.chat_history:
 
@@ -780,7 +780,7 @@ st.divider()
 # QUESTION FORM
 # =========================================================
 
-st.header("✍️ Ներկայացրու քո հարցը")
+st.header("Ներկայացրու քո հարցը")
 
 with st.form(
     "community_ai_form",
@@ -807,7 +807,7 @@ with st.form(
     )
 
     submitted = st.form_submit_button(
-        "🌿 Հարցնել AI օգնականին",
+        "Հարցնել AI օգնականին",
         use_container_width=True
     )
 
@@ -876,7 +876,7 @@ if st.session_state.chat_history:
 st.html("""
 <div class="custom-footer">
 
-    <h3>🌿 Մեր համայնքը՝ մեր ապագան</h3>
+    <h3>Մեր համայնքը՝ մեր ապագան</h3>
 
     <p>
         Միասին կարող ենք գտնել լուծումներ և ստեղծել փոփոխություններ։
