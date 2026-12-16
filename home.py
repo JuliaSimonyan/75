@@ -8,7 +8,7 @@ from pathlib import Path
 
 st.set_page_config(
     page_title="Մեր համայնքը՝ մեր ապագան",
-    page_icon="🌿",
+    page_icon="",
     layout="wide",
     initial_sidebar_state="collapsed"
 )
@@ -40,7 +40,7 @@ def show_image(filename, caption="", height=None):
             <div class="image-placeholder"
                  style="height:{height or 210}px;">
                 <div>
-                    <span style="font-size:35px;">📷</span>
+                    <span style="font-size:35px;"></span>
                     <p>{filename}</p>
                     <small>Ավելացրու նկարը images թղթապանակում</small>
                 </div>
@@ -350,7 +350,7 @@ div.stButton > button:hover,
 st.html("""
 <div class="top-banner">
     <span class="brand">
-        🌿 Մեր համայնքը՝ մեր ապագան
+         Մեր համայնքը՝ մեր ապագան
     </span>
 
     <span class="sub">
@@ -454,7 +454,7 @@ reported = sum(
     if p["status"] == "Բարձրաձայնված"
 )
 
-st.header("📊 Համայնքի վիճակագրություն")
+st.header(" Համայնքի վիճակագրություն")
 
 col1, col2, col3, col4 = st.columns(4, gap="large")
 
@@ -470,7 +470,7 @@ st.divider()
 # COMMUNITY PHOTO GALLERY
 # =====================================================
 
-st.header("🏡 Մեր համայնքը")
+st.header(" Մեր համայնքը")
 
 st.write(
     "Տեսնենք մեր համայնքի տարբեր հատվածները և այն վայրերը, "
@@ -501,7 +501,7 @@ st.divider()
 # ADD NEW PROBLEM
 # =====================================================
 
-st.header("📝 Բարձրաձայնել նոր խնդիրը")
+st.header(" Բարձրաձայնել նոր խնդիրը")
 
 st.write(
     "Նկատե՞լ ես որևէ խնդիր համայնքում։ "
@@ -534,7 +534,7 @@ with st.form("new_problem_form"):
     )
 
     submitted = st.form_submit_button(
-        "➕ Ավելացնել խնդիրը"
+        " Ավելացնել խնդիրը"
     )
 
     if submitted:
@@ -607,19 +607,19 @@ def display_problems(status, heading, message_type):
 
 display_problems(
     "Ընթացքի մեջ",
-    "🔄 Ընթացքի մեջ գտնվող խնդիրներ",
+    "Ընթացքի մեջ գտնվող խնդիրներ",
     "info"
 )
 
 display_problems(
     "Լուծված",
-    "✅ Լուծված խնդիրներ",
+    "Լուծված խնդիրներ",
     "success"
 )
 
 display_problems(
     "Բարձրաձայնված",
-    "📢 Նոր բարձրաձայնված խնդիրներ",
+    "Նոր բարձրաձայնված խնդիրներ",
     "warning"
 )
 
@@ -631,7 +631,7 @@ st.divider()
 # DID YOU KNOW SECTION
 # =====================================================
 
-st.header("💡 Գիտեի՞ր արդյոք")
+st.header(" Գիտեի՞ր արդյոք")
 
 info_left, info_right = st.columns([1, 1], gap="large")
 
@@ -656,7 +656,7 @@ with info_right:
 st.html("""
 <div class="custom-footer">
 
-    <h3>🌿 Մեր համայնքը՝ մեր ապագան</h3>
+    <h3>Մեր համայնքը՝ մեր ապագան</h3>
 
     <p>Միասին կարող ենք ավելին։</p>
 
