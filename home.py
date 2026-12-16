@@ -338,7 +338,11 @@ div.stButton > button:hover,
         padding: 18px;
     }
 }
-
+@media screen and only (max-width: 400px) {
+[data-testid="stMetric"] {width: 80%;
+    margin: 0 auto;
+}s
+}
 </style>
 """)
 
