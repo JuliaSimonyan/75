@@ -2,7 +2,7 @@
 import streamlit as st
 
 st.set_page_config(
-    page_title="Սովորիր անսահման",
+    page_title="Մեր համայնքը՝ մեր ապագան",
     page_icon="",
     layout="wide",
     initial_sidebar_state="collapsed"
