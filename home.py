@@ -134,6 +134,94 @@ html, body, [class*="css"], .stApp,
 input, textarea, button, label, select {
     font-family: 'Noto Sans Armenian', sans-serif !important;
 }
+
+/* =========================================
+   COMMUNITY STATISTICS - MOBILE IMPROVEMENT
+   ========================================= */
+
+@media screen and (max-width: 600px) {
+
+    /* Statistics container */
+    .st-key-community_stats {
+        width: 100% !important;
+        margin: 12px 0 !important;
+    }
+
+    /* Two columns instead of four */
+    .st-key-community_stats [data-testid="stHorizontalBlock"] {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 12px !important;
+        width: 100% !important;
+    }
+
+    /* Make each column fit the grid */
+    .st-key-community_stats [data-testid="column"] {
+        width: 100% !important;
+        min-width: 0 !important;
+        flex: none !important;
+        padding: 0 !important;
+    }
+
+    /* Statistic cards */
+    .st-key-community_stats [data-testid="stMetric"] {
+        box-sizing: border-box !important;
+        min-height: 108px !important;
+        height: 100% !important;
+        padding: 14px 12px !important;
+        border-radius: 15px !important;
+        box-shadow: var(--shadow) !important;
+        display: flex !important;
+        flex-direction: column !important;
+        justify-content: center !important;
+        overflow-wrap: anywhere !important;
+    }
+
+    /* Labels */
+    .st-key-community_stats [data-testid="stMetricLabel"] {
+        justify-content: flex-start !important;
+        margin-bottom: 7px !important;
+    }
+
+    .st-key-community_stats [data-testid="stMetricLabel"] p {
+        font-size: 12px !important;
+        line-height: 1.5 !important;
+        font-weight: 700 !important;
+        white-space: normal !important;
+        overflow-wrap: anywhere !important;
+    }
+
+    /* Numbers */
+    .st-key-community_stats [data-testid="stMetricValue"] {
+        justify-content: flex-start !important;
+        font-size: 25px !important;
+        line-height: 1.2 !important;
+        font-weight: 800 !important;
+    }
+}
+
+/* Extra-small phones */
+@media screen and (max-width: 360px) {
+
+    .st-key-community_stats [data-testid="stHorizontalBlock"] {
+        gap: 8px !important;
+    }
+
+    .st-key-community_stats [data-testid="stMetric"] {
+        min-height: 96px !important;
+        padding: 11px 9px !important;
+        border-radius: 12px !important;
+    }
+
+    .st-key-community_stats [data-testid="stMetricLabel"] p {
+        font-size: 11px !important;
+    }
+
+    .st-key-community_stats [data-testid="stMetricValue"] {
+        font-size: 22px !important;
+    }
+}
+
 .stApp,
 [data-testid="stAppViewContainer"],
 [data-testid="stHeader"] {
