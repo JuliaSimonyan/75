@@ -8,7 +8,7 @@ from pathlib import Path
 
 st.set_page_config(
     page_title="Մեր համայնքը՝ մեր ապագան",
-    page_icon="",
+    page_icon="🌱",
     layout="wide",
     initial_sidebar_state="collapsed"
 )
@@ -55,118 +55,167 @@ def show_image(filename, caption="", height=None):
 
 st.html("""
 <style>
-
 @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Armenian:wght@400;500;600;700;800&display=swap');
 
+/* Theme tokens: light by default */
 :root {
-    --bg: #e5ebdf;
-    --banner: #e9e1ce;
-    --card: #f8f6ef;
-    --card-border: #d9dfd2;
+    color-scheme: light dark;
+    --page-bg: #e9eee6;
+    --surface: #fbfaf5;
+    --surface-alt: #e8efe7;
+    --banner-bg: #eee7d7;
+    --border: #d5dfd2;
+    --text: #26372d;
+    --muted: #58685d;
+    --heading: #285239;
     --green: #2a5a40;
-    --green-dark: #234b34;
-    --green-title: #285239;
-    --blue-soft: #d4e5eb;
-    --input-bg: #edf1eb;
+    --green-hover: #214832;
+    --input-bg: #ffffff;
+    --input-text: #26372d;
+    --placeholder: #748277;
+    --metric-bg: #e0edf0;
+    --metric-border: #c7dce0;
+    --shadow: 0 5px 18px rgba(27, 55, 37, .07);
+    --focus: rgba(42, 90, 64, .20);
 }
 
+/* Streamlit dark theme */
+html[data-theme="dark"],
+html[data-theme="dark"] body {
+    color-scheme: dark;
+}
+html[data-theme="dark"] {
+    --page-bg: #151d19;
+    --surface: #202b25;
+    --surface-alt: #26362d;
+    --banner-bg: #29362d;
+    --border: #3b5043;
+    --text: #e8efe9;
+    --muted: #b4c2b7;
+    --heading: #b8d9c0;
+    --green: #79b68d;
+    --green-hover: #91c9a2;
+    --input-bg: #18231d;
+    --input-text: #f0f5f1;
+    --placeholder: #9aaba0;
+    --metric-bg: #263b3d;
+    --metric-border: #3c5a5b;
+    --shadow: 0 5px 20px rgba(0, 0, 0, .22);
+    --focus: rgba(121, 182, 141, .25);
+}
+html[data-theme="light"] { color-scheme: light; }
+
+/* Follow the operating-system/browser preference when Streamlit has no explicit theme */
+@media (prefers-color-scheme: dark) {
+    html:not([data-theme="light"]) {
+        color-scheme: dark;
+        --page-bg: #151d19;
+        --surface: #202b25;
+        --surface-alt: #26362d;
+        --banner-bg: #29362d;
+        --border: #3b5043;
+        --text: #e8efe9;
+        --muted: #b4c2b7;
+        --heading: #b8d9c0;
+        --green: #79b68d;
+        --green-hover: #91c9a2;
+        --input-bg: #18231d;
+        --input-text: #f0f5f1;
+        --placeholder: #9aaba0;
+        --metric-bg: #263b3d;
+        --metric-border: #3c5a5b;
+        --shadow: 0 5px 20px rgba(0, 0, 0, .22);
+        --focus: rgba(121, 182, 141, .25);
+    }
+}
+
+/* Base typography and page */
 html, body, [class*="css"], .stApp,
-input, textarea, button, label {
+input, textarea, button, label, select {
     font-family: 'Noto Sans Armenian', sans-serif !important;
 }
-
-.stApp {
-    background: var(--bg);
-    color: #25372b;
+.stApp,
+[data-testid="stAppViewContainer"],
+[data-testid="stHeader"] {
+    background: var(--page-bg) !important;
+    color: var(--text) !important;
 }
-
-/* HIDE STREAMLIT DEFAULT ELEMENTS */
-
-header[data-testid="stHeader"],
-#MainMenu,
-footer {
-    display: none;
+[data-testid="stMain"] {
+    background: transparent !important;
 }
-
-/* FULL WIDTH */
-
 .block-container {
-    max-width: 100% !important;
+    max-width: 1440px !important;
     width: 100% !important;
-    padding: 2rem 5% 3rem 5% !important;
+    padding: 2rem clamp(1rem, 4vw, 3.5rem) 3rem !important;
 }
 
-/* TOP BANNER */
+/* Hide Streamlit chrome */
+header[data-testid="stHeader"], #MainMenu, footer {
+    visibility: hidden;
+    height: 0;
+}
 
+/* General text */
+h1, h2, h3, h4, h5, h6,
+[data-testid="stMarkdownContainer"] h1,
+[data-testid="stMarkdownContainer"] h2,
+[data-testid="stMarkdownContainer"] h3 {
+    color: var(--heading) !important;
+    font-weight: 800 !important;
+}
+h1 { font-size: clamp(1.9rem, 4vw, 2.7rem) !important; line-height: 1.25 !important; }
+h2 { font-size: clamp(1.45rem, 3vw, 1.85rem) !important; }
+h3 { font-size: 1.2rem !important; }
+p, li, [data-testid="stMarkdownContainer"] {
+    color: var(--text);
+    line-height: 1.8;
+}
+small, [data-testid="stCaptionContainer"], .stCaption {
+    color: var(--muted) !important;
+}
+hr {
+    border-color: var(--border) !important;
+    margin: 2rem 0 !important;
+}
+
+/* Top banner */
 .top-banner {
-    background: var(--banner);
-    border: 1px solid #d8cfb8;
-    border-radius: 16px;
-    padding: 24px 35px;
-    margin-bottom: 30px;
+    background: var(--banner-bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 22px 30px;
+    margin-bottom: 28px;
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 15px;
+    gap: 14px;
     flex-wrap: wrap;
-    box-shadow: 0 4px 15px rgba(42,90,64,.06);
+    box-shadow: var(--shadow);
 }
-
 .top-banner .brand {
-    color: var(--green-title);
+    color: var(--heading);
     font-weight: 800;
     font-size: 22px;
 }
-
 .top-banner .sub {
-    color: #526052;
+    color: var(--muted);
     font-size: 14px;
 }
 
-/* HEADINGS */
-
-h1, h2, h3 {
-    color: var(--green-title) !important;
-    font-weight: 800 !important;
-}
-
-h1 {
-    font-size: 2.7rem !important;
-}
-
-h2 {
-    font-size: 1.8rem !important;
-}
-
-h3 {
-    font-size: 1.2rem !important;
-}
-
-p {
-    line-height: 1.8;
-    color: #35443a;
-}
-
-hr {
-    border-color: #c7d4c1 !important;
-    margin: 35px 0 !important;
-}
-
-/* INTRODUCTION */
-
+/* Intro */
 .intro-text {
+    color: var(--text);
     font-size: 16px;
     line-height: 2;
-    color: #405044;
     max-width: 850px;
 }
 
-/* IMAGE PLACEHOLDERS */
-
+/* Image placeholders and images */
 .image-placeholder {
     width: 100%;
-    background: #d7e2d4;
-    border: 2px dashed #9caf9b;
+    background: var(--surface-alt);
+    border: 2px dashed var(--border);
     border-radius: 16px;
     display: flex;
     align-items: center;
@@ -174,174 +223,193 @@ hr {
     text-align: center;
     box-sizing: border-box;
     margin-bottom: 10px;
+    padding: 16px;
 }
-
 .image-placeholder p {
-    color: var(--green-title);
+    color: var(--heading) !important;
     font-weight: 700;
-    margin: 8px 0 2px 0;
+    margin: 8px 0 2px;
 }
-
-.image-placeholder small {
-    color: #647568;
-}
-
-/* IMAGE ROUNDING */
-
+.image-placeholder small { color: var(--muted) !important; }
 [data-testid="stImage"] img {
     border-radius: 16px;
+    max-width: 100%;
+    height: auto;
     object-fit: cover;
 }
 
-/* STATISTICS */
-
+/* Metric cards */
 [data-testid="stMetric"] {
-    background: var(--blue-soft);
-    border: 1px solid #c2d8df;
+    background: var(--metric-bg);
+    border: 1px solid var(--metric-border);
     border-radius: 18px;
-    padding: 24px 15px;
-    min-height: 125px;
-    text-align: center;
-    box-shadow: 0 5px 15px rgba(42,90,64,.07);
-    transition: .2s;
+    padding: 20px 14px;
+    min-height: 118px;
+    box-shadow: var(--shadow);
+    transition: transform .2s ease, box-shadow .2s ease;
 }
-
 [data-testid="stMetric"]:hover {
-    transform: translateY(-4px);
-    box-shadow: 0 9px 20px rgba(42,90,64,.12);
+    transform: translateY(-3px);
 }
-
 [data-testid="stMetricLabel"] {
     justify-content: center;
 }
-
 [data-testid="stMetricLabel"] p {
-    color: var(--green-title) !important;
+    color: var(--text) !important;
     font-size: 14px !important;
     font-weight: 700 !important;
 }
-
 [data-testid="stMetricValue"] {
     justify-content: center;
-    color: var(--green) !important;
+    color: var(--heading) !important;
     font-size: 2rem !important;
     font-weight: 800 !important;
 }
 
-/* FORM */
-
+/* Forms and form controls */
 [data-testid="stForm"] {
-    background: var(--card);
-    border: 1px solid var(--card-border);
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
     border-radius: 20px;
-    padding: 30px;
-    box-shadow: 0 7px 22px rgba(42,90,64,.07);
+    padding: clamp(16px, 3vw, 30px);
+    box-shadow: var(--shadow);
 }
-
-label p {
-    color: var(--green-title) !important;
+label, label p,
+[data-testid="stWidgetLabel"] p {
+    color: var(--text) !important;
     font-size: 14px !important;
     font-weight: 700 !important;
 }
-
 [data-baseweb="input"],
 [data-baseweb="base-input"],
 [data-baseweb="textarea"],
 [data-baseweb="select"] > div {
     background: var(--input-bg) !important;
-    border: 1px solid #dce4d8 !important;
+    border: 1px solid var(--border) !important;
     border-radius: 12px !important;
+    color: var(--input-text) !important;
 }
-
-input, textarea {
-    color: #25372b !important;
+input, textarea,
+[data-baseweb="input"] input,
+[data-baseweb="textarea"] textarea {
+    color: var(--input-text) !important;
+    background: transparent !important;
+    caret-color: var(--green) !important;
 }
-
+input::placeholder, textarea::placeholder {
+    color: var(--placeholder) !important;
+    opacity: 1 !important;
+}
+[data-baseweb="select"] * {
+    color: var(--input-text) !important;
+}
 [data-baseweb="input"]:focus-within,
-[data-baseweb="textarea"]:focus-within {
+[data-baseweb="textarea"]:focus-within,
+[data-baseweb="select"]:focus-within {
     border-color: var(--green) !important;
-    box-shadow: 0 0 0 3px rgba(42,90,64,.13) !important;
+    box-shadow: 0 0 0 3px var(--focus) !important;
 }
 
-/* BUTTONS */
+/* Dropdown popovers */
+[data-baseweb="popover"],
+[data-baseweb="menu"],
+[role="listbox"] {
+    background: var(--surface) !important;
+    color: var(--text) !important;
+    border: 1px solid var(--border) !important;
+}
+[role="option"] {
+    color: var(--text) !important;
+}
+[role="option"]:hover {
+    background: var(--surface-alt) !important;
+}
 
+/* Buttons */
 div.stButton > button,
 [data-testid="stFormSubmitButton"] button {
     background: var(--green) !important;
-    color: white !important;
-    border: none !important;
-    border-radius: 10px !important;
-    padding: 12px 25px !important;
+    color: #ffffff !important;
+    border: 1px solid var(--green) !important;
+    border-radius: 12px !important;
+    padding: 11px 22px !important;
     font-weight: 700 !important;
-    transition: .2s;
+    transition: background .2s ease, transform .2s ease;
 }
-
 div.stButton > button:hover,
 [data-testid="stFormSubmitButton"] button:hover {
-    background: var(--green-dark) !important;
-    transform: translateY(-2px);
+    background: var(--green-hover) !important;
+    border-color: var(--green-hover) !important;
+    transform: translateY(-1px);
+}
+div.stButton > button:focus,
+[data-testid="stFormSubmitButton"] button:focus {
+    box-shadow: 0 0 0 3px var(--focus) !important;
 }
 
-/* PROBLEM CARDS */
-
+/* Only style explicitly bordered content blocks, not every vertical wrapper */
 [data-testid="stVerticalBlockBorderWrapper"] {
-    background: var(--card);
-    border: 1px solid var(--card-border) !important;
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border) !important;
     border-radius: 16px;
-    padding: 15px;
-    box-shadow: 0 5px 15px rgba(42,90,64,.05);
+    padding: 14px;
+    box-shadow: var(--shadow);
 }
 
-/* ALERTS */
-
+/* Alerts */
 [data-testid="stAlert"] {
     border-radius: 12px;
-    border: none;
+    color: var(--text) !important;
+}
+[data-testid="stAlert"] p {
+    color: inherit !important;
 }
 
-/* FOOTER */
-
+/* Footer */
 .custom-footer {
     text-align: center;
-    padding: 40px 20px;
-    margin-top: 45px;
-    background: var(--banner);
-    border-radius: 16px;
+    padding: 34px 20px;
+    margin-top: 42px;
+    background: var(--banner-bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 18px;
 }
+.custom-footer h3 { color: var(--heading) !important; }
+.custom-footer p, .custom-footer small { color: var(--muted) !important; }
 
-.custom-footer h3 {
-    color: var(--green-title);
-    font-size: 1.5rem;
-}
-
-/* RESPONSIVE */
-
+/* Mobile */
 @media (max-width: 768px) {
-
     .block-container {
-        padding: 1rem 4% 2rem 4% !important;
+        padding: 1rem 4% 2rem !important;
     }
-
-    h1 {
-        font-size: 2rem !important;
-    }
-
     .top-banner {
-        padding: 20px;
-    }
-
-    .top-banner .brand {
-        font-size: 18px;
-    }
-
-    [data-testid="stForm"] {
         padding: 18px;
+        border-radius: 14px;
     }
+    .top-banner .brand { font-size: 18px; }
+    .top-banner .sub { font-size: 13px; }
+    [data-testid="stMetric"] {
+        min-height: 100px;
+        padding: 14px 10px;
+    }
+    [data-testid="stMetricValue"] { font-size: 1.55rem !important; }
+    [data-testid="stForm"] { padding: 16px; }
 }
-@media screen and only (max-width: 400px) {
-[data-testid="stMetric"] {width: 80%;
-    margin: 0 auto;
-}s
+@media (max-width: 400px) {
+    .block-container { padding-left: 12px !important; padding-right: 12px !important; }
+    [data-testid="stMetric"] { padding: 12px 7px; }
+    [data-testid="stMetricLabel"] p { font-size: 12px !important; }
+    [data-testid="stMetricValue"] { font-size: 1.3rem !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        transition-duration: .01ms !important;
+        animation-duration: .01ms !important;
+        scroll-behavior: auto !important;
+    }
 }
 </style>
 """)
