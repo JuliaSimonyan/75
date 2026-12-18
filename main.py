@@ -11,8 +11,8 @@ st.set_page_config(
 Home = st.Page("home.py", title="Գլխավոր էջ", default=True)
 Chat = st.Page("xndirner.py", title="Խնդիրներ")
 Ai = st.Page("ai.py", title="AI օգնական")
-Login = st.Page("web1.py", title="Մուտք")
-Register = st.Page("web2.py", title="Գրանցում")
+Login = st.Page("web2.py", title="Մուտք")
+Register = st.Page("web1.py", title="Գրանցում")
 
 pg = st.navigation(
     [Home, Chat, Ai, Login, Register],
