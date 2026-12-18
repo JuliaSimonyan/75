@@ -575,8 +575,6 @@ st.divider()
 # COMMUNITY STATISTICS
 # =====================================================
 
-problems = st.session_state.get("problems", [])
-
 # Initialize default problems only once
 if "problems" not in st.session_state:
 
@@ -614,17 +612,26 @@ reported = sum(
     if p["status"] == "Բարձրաձայնված"
 )
 
-st.header(" Համայնքի վիճակագրություն")
+st.header("Համայնքի վիճակագրություն")
 
-col1, col2, col3, col4 = st.columns(4, gap="large")
+# Dedicated container for responsive statistics
+with st.container(key="community_stats"):
 
-col1.metric("Բոլոր խնդիրները", total)
-col2.metric("Լուծված", solved)
-col3.metric("Ընթացքի մեջ", in_progress)
-col4.metric("Բարձրաձայնված", reported)
+    col1, col2, col3, col4 = st.columns(4, gap="large")
+
+    with col1:
+        st.metric("Բոլոր խնդիրները", total)
+
+    with col2:
+        st.metric("Լուծված", solved)
+
+    with col3:
+        st.metric("Ընթացքի մեջ", in_progress)
+
+    with col4:
+        st.metric("Բարձրաձայնված", reported)
 
 st.divider()
-
 
 # =====================================================
 # COMMUNITY PHOTO GALLERY
