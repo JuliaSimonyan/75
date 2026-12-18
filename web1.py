@@ -90,7 +90,7 @@ footer {
 }
 
 .block-container {
-    max-width: 760px !important;
+    max-width: 1260px !important;
     padding: 2rem 5% 3rem 5% !important;
 }
 
