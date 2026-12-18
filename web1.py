@@ -1,158 +1,151 @@
 import streamlit as st
+import json
+import hashlib
+import secrets
+from pathlib import Path
 
-st.set_page_config(page_title="Տվյալների Գրանցում", layout="centered")
+# Save users.json in the main project folder
+USERS_FILE = Path(__file__).resolve().parent.parent / "users.json"
 
-# Դիզայնը՝ համապատասխանեցված «Խնդիրներ» էջի ոճին (մեղմ կանաչ, բեժ, կրեմ)
-st.markdown("""
-    <style>
-    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Armenian:wght@400;500;700;800&display=swap');
 
-    :root {
-        --bg: #d9e5d6;
-        --banner: #e6dfca;
-        --card: #f4f1ea;
-        --card-border: #e0dccf;
-        --green: #2a5a40;
-        --green-dark: #234b34;
-        --green-title: #285239;
-        --input-bg: #eef0f5;
-        --blue-soft: #c9dfe9;
-        --tan: #d7c8aa;
-    }
+def load_users():
+    if not USERS_FILE.exists():
+        return []
 
-    html, body, [class*="css"], .stApp, input, button, label, p {
-        font-family: 'Noto Sans Armenian', sans-serif !important;
-    }
-    .stApp { background-color: var(--bg); }
-    header[data-testid="stHeader"], #MainMenu, footer { display: none; }
-    .block-container { padding-top: 2rem !important; max-width: 1340px; }
+    try:
+        with open(USERS_FILE, "r", encoding="utf-8") as file:
+            return json.load(file)
+    except (json.JSONDecodeError, OSError):
+        return []
 
-    /* Վերին բեժ գոտի */
-    .top-banner {
-        background: var(--banner);
-        border-bottom: 1px solid #d3caae;
-        border-radius: 6px 6px 0 0;
-        padding: 18px 24px;
-        margin-bottom: 20px;
-        display: flex; justify-content: space-between; align-items: center;
-        gap: 12px; flex-wrap: wrap;
-    }
-    .top-banner .brand {
-        color: var(--green-title);
-        font-weight: 800; font-size: 18px;
-        text-transform: uppercase; letter-spacing: 0.5px;
-    }
-    .top-banner .sub { color: #3b4a3f; font-size: 13px; font-weight: 500; }
 
-    /* Ձևի քարտ */
-    [data-testid="stForm"] {
-        background-color: var(--card);
-        border: 1px solid var(--card-border);
-        border-radius: 16px;
-        padding: 32px 28px;
-        box-shadow: 0 6px 18px rgba(42, 90, 64, 0.08);
-    }
-    h2 {
-        text-align: center;
-        color: var(--green-title) !important;
-        font-size: 26px !important;
-        font-weight: 800 !important;
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
-        margin-bottom: 18px !important;
-        padding-bottom: 12px !important;
-        border-bottom: 2px solid var(--card-border);
-    }
-    label p {
-        font-size: 13px !important;
-        font-weight: 700 !important;
-        color: var(--green-title) !important;
-        text-transform: uppercase;
-        letter-spacing: 0.4px;
-    }
+def save_users(users):
+    with open(USERS_FILE, "w", encoding="utf-8") as file:
+        json.dump(users, file, ensure_ascii=False, indent=4)
 
-    /* Դաշտեր */
-    [data-baseweb="input"], [data-baseweb="base-input"] {
-        background-color: var(--input-bg) !important;
-        border: 1px solid transparent !important;
-        border-radius: 10px !important;
-    }
-    input {
-        background-color: transparent !important;
-        color: #1f2d24 !important;
-        font-size: 15px !important;
-    }
-    input::placeholder { color: #8b93a5 !important; }
-    [data-baseweb="input"]:focus-within {
-        border-color: var(--green) !important;
-        box-shadow: 0 0 0 3px rgba(42, 90, 64, 0.18) !important;
-    }
 
-    /* Կոճակ */
-    [data-testid="stFormSubmitButton"] button {
-        background-color: var(--green) !important;
-        color: #ffffff !important;
-        border: none !important;
-        border-radius: 8px !important;
-        padding: 10px 28px !important;
-        font-weight: 700 !important;
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
-        width: 100%;
-        transition: background-color .2s;
-    }
-    [data-testid="stFormSubmitButton"] button:hover {
-        background-color: var(--green-dark) !important;
-        color: #ffffff !important;
-    }
+def hash_password(password, salt=None):
+    if salt is None:
+        salt = secrets.token_hex(16)
 
-    /* Հաղորդագրություններ */
-    .custom-success {
-        margin-top: 16px; padding: 16px; border-radius: 12px;
-        background-color: var(--blue-soft);
-        border: 1px solid #aecbd9;
-        color: var(--green-title);
-        font-size: 15px; font-weight: 700; line-height: 1.5; text-align: center;
-    }
-    .custom-error {
-        margin-top: 16px; padding: 14px; border-radius: 12px;
-        background-color: var(--tan);
-        border: 1px solid #c4b38f;
-        color: #5a2d1f;
-        font-size: 15px; font-weight: 700; text-align: center;
-    }
-    </style>
-""", unsafe_allow_html=True)
+    hashed = hashlib.pbkdf2_hmac(
+        "sha256",
+        password.encode("utf-8"),
+        bytes.fromhex(salt),
+        600000
+    ).hex()
 
-st.markdown(
-    '<div class="top-banner">'
-    '<span class="brand">Մեր համայնքը՝ մեր ապագան</span>'
-    '<span class="sub">Համայնքային նախաձեռնություններ և հաջողված պատմություններ</span>'
-    '</div>',
-    unsafe_allow_html=True,
+    return salt, hashed
+
+
+# PAGE DESIGN
+st.set_page_config(
+    page_title="Գրանցում",
+    page_icon="🏡",
+    layout="centered"
 )
 
-with st.form("clear_form", clear_on_submit=True):
-    st.markdown("<h2>Տվյալների Լրացում</h2>", unsafe_allow_html=True)
+st.title("🏡 Ստեղծել հաշիվ")
+st.write("Միացե՛ք մեր համայնքին՝ մեր ապագայի համար։")
 
-    login = st.text_input("Լոգին", placeholder="Մուտքագրեք լոգինը")
-    login_password = st.text_input("Լոգինի գաղտնաբառ", type="password", placeholder="Մուտքագրեք լոգինի գաղտնաբառը")
-    first_name = st.text_input("Անուն", placeholder="Մուտքագրեք անունը")
-    last_name = st.text_input("Ազգանուն", placeholder="Մուտքագրեք ազգանունը")
-    community = st.text_input("Համայնք", placeholder="Մուտքագրեք համայնքը")
-    password = st.text_input("Գաղտնաբառ", type="password", placeholder="Ստեղծեք գաղտնաբառ")
+st.divider()
 
-    submitted = st.form_submit_button("Հաստատել")
+with st.form("registration_form"):
+
+    username = st.text_input("Մուտքանուն")
+
+    first_name = st.text_input("Անուն")
+
+    last_name = st.text_input("Ազգանուն")
+
+    community = st.text_input("Համայնք")
+
+    password = st.text_input(
+        "Գաղտնաբառ",
+        type="password"
+    )
+
+    confirm_password = st.text_input(
+        "Կրկնել գաղտնաբառը",
+        type="password"
+    )
+
+    submitted = st.form_submit_button(
+        "Գրանցվել",
+        use_container_width=True
+    )
+
 
 if submitted:
-    if not all([login.strip(), login_password, first_name.strip(), last_name.strip(), community.strip(), password]):
-        st.markdown('<div class="custom-error">Խնդրում ենք լրացնել բոլոր դաշտերը։</div>', unsafe_allow_html=True)
-    elif len(login_password) < 6 or len(password) < 6:
-        st.markdown('<div class="custom-error">Գաղտնաբառերը պետք է լինեն առնվազն 6 նիշ։</div>', unsafe_allow_html=True)
+
+    username = username.strip().lower()
+    first_name = first_name.strip()
+    last_name = last_name.strip()
+    community = community.strip()
+
+    if not all([
+        username,
+        first_name,
+        last_name,
+        community,
+        password,
+        confirm_password
+    ]):
+        st.error("Խնդրում ենք լրացնել բոլոր դաշտերը։")
+
+    elif len(username) < 3:
+        st.error("Մուտքանունը պետք է ունենա առնվազն 3 նիշ։")
+
+    elif len(password) < 8:
+        st.error("Գաղտնաբառը պետք է ունենա առնվազն 8 նիշ։")
+
+    elif password != confirm_password:
+        st.error("Գաղտնաբառերը չեն համընկնում։")
+
     else:
-        msg = (
-            f"Գրանցված է՝ լոգին՝ {login.strip()}, {first_name.strip()} {last_name.strip()}, "
-            f"համայնք՝ {community.strip()}։ Լոգինի գաղտնաբառը ({len(login_password)} նիշ) "
-            f"և գաղտնաբառը ({len(password)} նիշ) պահպանված են։"
+        users = load_users()
+
+        existing_user = any(
+            user["username"] == username
+            for user in users
         )
-        st.markdown(f'<div class="custom-success">{msg}</div>', unsafe_allow_html=True)
+
+        if existing_user:
+            st.error("Այս մուտքանունն արդեն օգտագործվում է։")
+
+        else:
+            salt, password_hash = hash_password(password)
+
+            new_user = {
+                "username": username,
+                "first_name": first_name,
+                "last_name": last_name,
+                "community": community,
+                "salt": salt,
+                "password_hash": password_hash
+            }
+
+            users.append(new_user)
+
+            try:
+                save_users(users)
+                st.success("Գրանցումը հաջողությամբ կատարվեց։")
+                st.info("Այժմ կարող եք մուտք գործել։")
+
+                st.page_link(
+                    "pages/2_Login.py",
+                    label="Մուտք գործել"
+                )
+
+            except OSError:
+                st.error("Տվյալները պահպանել չհաջողվեց։")
+
+
+st.divider()
+
+st.write("Արդեն ունե՞ք հաշիվ։")
+
+st.page_link(
+    "pages/2_Login.py",
+    label="Մուտք գործել"
+)
