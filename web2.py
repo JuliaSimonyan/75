@@ -1,141 +1,311 @@
+
 import streamlit as st
+import json
+import hashlib
+import hmac
+from pathlib import Path
 
-st.set_page_config(page_title="Մաիլ Գաղտնաբառ", page_icon="✉️", layout="centered")
 
-st.markdown(
-    """
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Armenian:wght@400;500;700;800&display=swap');
 
-        :root {
-            --bg: #d9e5d6;
-            --banner: #e6dfca;
-            --card: #f4f1ea;
-            --card-border: #e0dccf;
-            --green: #2a5a40;
-            --green-dark: #234b34;
-            --green-title: #285239;
-            --input-bg: #eef0f5;
-            --blue-soft: #c9dfe9;
-            --tan: #d7c8aa;
-        }
+BASE_DIR = Path(__file__).resolve().parent.parent
+USERS_FILE = BASE_DIR / "users.json"
 
-        html, body, [class*="css"], .stApp, input, button, label, p {
-            font-family: 'Noto Sans Armenian', sans-serif !important;
-        }
-        .stApp { background-color: var(--bg); }
-        header[data-testid="stHeader"], #MainMenu, footer { display: none; }
-        .block-container { padding-top: 2rem !important; max-width: 1560px; }
 
-        .top-banner {
-            background: var(--banner);
-            border-bottom: 1px solid #d3caae;
-            border-radius: 6px 6px 0 0;
-            padding: 18px 24px;
-            margin-bottom: 20px;
-            display: flex; justify-content: space-between; align-items: center;
-            gap: 12px; flex-wrap: wrap;
-        }
-        .top-banner .brand {
-            color: var(--green-title);
-            font-weight: 800; font-size: 18px;
-            text-transform: uppercase; letter-spacing: 0.5px;
-        }
-        .top-banner .sub { color: #3b4a3f; font-size: 13px; font-weight: 500; }
+def load_users():
+    if not USERS_FILE.exists():
+        return []
 
-        .page-title {
-            text-align: center;
-            color: var(--green-title);
-            font-size: 28px; font-weight: 800;
-            text-transform: uppercase; letter-spacing: 0.5px;
-            border-bottom: 2px solid var(--card-border);
-            padding-bottom: 10px; margin: 8px 0 18px;
-        }
+    try:
+        with open(USERS_FILE, "r", encoding="utf-8") as file:
+            data = json.load(file)
+            return data if isinstance(data, list) else []
+    except (json.JSONDecodeError, OSError):
+        return []
 
-        [data-testid="stForm"] {
-            background-color: var(--card);
-            border: 1px solid var(--card-border);
-            border-radius: 16px;
-            padding: 28px 24px;
-            box-shadow: 0 6px 18px rgba(42, 90, 64, 0.08);
-        }
 
-        [data-testid="stForm"] [data-testid="stWidgetLabel"] p {
-            color: var(--green-title);
-            font-size: 13px;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.4px;
-        }
+def check_password(password, salt, saved_hash):
 
-        [data-testid="stForm"] [data-baseweb="input"],
-        [data-testid="stForm"] [data-baseweb="base-input"] {
-            background-color: var(--input-bg) !important;
-            border: 1px solid transparent !important;
-            border-radius: 10px !important;
-        }
-        [data-testid="stForm"] input {
-            background-color: transparent !important;
-            color: #1f2d24 !important;
-            font-size: 15px !important;
-        }
-        [data-testid="stForm"] input::placeholder { color: #8b93a5 !important; }
-        [data-testid="stForm"] [data-baseweb="input"]:focus-within {
-            border-color: var(--green) !important;
-            box-shadow: 0 0 0 3px rgba(42, 90, 64, 0.18) !important;
-        }
+    password_hash = hashlib.pbkdf2_hmac(
+        "sha256",
+        password.encode("utf-8"),
+        bytes.fromhex(salt),
+        600000
+    ).hex()
 
-        [data-testid="stFormSubmitButton"] button {
-            background-color: var(--green) !important;
-            color: #ffffff !important;
-            border: none !important;
-            border-radius: 8px !important;
-            padding: 10px 28px !important;
-            font-weight: 700 !important;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            width: 100%;
-            transition: background-color .2s;
-        }
-        [data-testid="stFormSubmitButton"] button:hover {
-            background-color: var(--green-dark) !important;
-            color: #ffffff !important;
-        }
+    return hmac.compare_digest(
+        password_hash,
+        saved_hash
+    )
 
-        /* st.success / st.error՝ նույն գունային ընտանիքում */
-        [data-testid="stAlert"] {
-            border-radius: 12px;
-            border: 1px solid #c4b38f;
-            background-color: var(--tan);
-            color: #3a2a1a;
-        }
-        [data-testid="stAlert"] p { font-weight: 700; }
-        [data-testid="stAlertContentSuccess"] { color: var(--green-title); }
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
 
-st.markdown(
-    '<div class="top-banner">'
-    '<span class="brand">Մեր համայնքը՝ մեր ապագան</span>'
-    '<span class="sub">Համայնքային նախաձեռնություններ և հաջողված պատմություններ</span>'
-    '</div>',
-    unsafe_allow_html=True,
-)
+# =====================================================
+# ORIGINAL DESIGN + DARK MODE
+# =====================================================
 
-st.markdown('<div class="page-title">Մուտք Գործել</div>', unsafe_allow_html=True)
+st.html("""
+<style>
 
-with st.form("mail_password_form", clear_on_submit=True):
-    mail = st.text_input("Էլ․ հասցե", placeholder="Մուտքագրեք Էլ․ հասցեն")
-    password = st.text_input("Գաղտնաբառ", type="password", placeholder="Մուտքագրեք գաղտնաբառը")
-    submitted = st.form_submit_button("Հաստատել")
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Armenian:wght@400;500;600;700;800&display=swap');
 
-if submitted:
-    clean_mail = mail.strip()
-    if not clean_mail or "@" not in clean_mail or "." not in clean_mail.split("@")[-1]:
-        st.error("Խնդրում ենք մուտքագրել վավեր մաիլի հասցե։")
-    elif len(password) < 6:
-        st.error("Գաղտնաբառը պետք է լինի առնվազն 6 նիշ։")
-    else:
-        st.success(f"Մուտքագրված է՝ մաիլ՝ {clean_mail}, գաղտնաբառ՝ {len(password)} նիշ։")
+:root {
+    --bg: #e5ebdf;
+    --banner: #e9e1ce;
+    --card: #f8f6ef;
+    --card-border: #d9dfd2;
+    --green: #2a5a40;
+    --green-dark: #234b34;
+    --green-title: #285239;
+    --input-bg: #edf1eb;
+    --text: #25372b;
+}
+
+html, body, [class*="css"], .stApp,
+input, textarea, button, label {
+    font-family: 'Noto Sans Armenian', sans-serif !important;
+}
+
+.stApp {
+    background: var(--bg);
+    color: var(--text);
+}
+
+header[data-testid="stHeader"],
+#MainMenu,
+footer {
+    display: none;
+}
+
+.block-container {
+    max-width: 760px !important;
+    padding: 2rem 5% 3rem 5% !important;
+}
+
+h1, h2, h3 {
+    color: var(--green-title) !important;
+    font-weight: 800 !important;
+}
+
+p {
+    color: var(--text);
+    line-height: 1.8;
+}
+
+[data-testid="stForm"] {
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: 20px;
+    padding: 30px;
+    box-shadow: 0 7px 22px rgba(42,90,64,.07);
+}
+
+label p {
+    color: var(--green-title) !important;
+    font-size: 14px !important;
+    font-weight: 700 !important;
+}
+
+[data-baseweb="input"],
+[data-baseweb="base-input"] {
+    background: var(--input-bg) !important;
+    border: 1px solid var(--card-border) !important;
+    border-radius: 12px !important;
+}
+
+input {
+    color: var(--text) !important;
+}
+
+[data-baseweb="input"]:focus-within {
+    border-color: var(--green) !important;
+    box-shadow: 0 0 0 3px rgba(42,90,64,.13) !important;
+}
+
+[data-testid="stFormSubmitButton"] button,
+div.stButton > button {
+    background: var(--green) !important;
+    color: white !important;
+    border: none !important;
+    border-radius: 10px !important;
+    padding: 12px 25px !important;
+    font-weight: 700 !important;
+}
+
+[data-testid="stFormSubmitButton"] button:hover,
+div.stButton > button:hover {
+    background: var(--green-dark) !important;
+}
+
+[data-testid="stAlert"] {
+    border-radius: 12px;
+}
+
+.auth-banner {
+    background: var(--banner);
+    border: 1px solid var(--card-border);
+    border-radius: 16px;
+    padding: 22px;
+    margin-bottom: 25px;
+    text-align: center;
+}
+
+.auth-banner h2 {
+    margin: 0;
+    color: var(--green-title);
+}
+
+/* DARK MODE */
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --bg: #151e19;
+        --banner: #26352c;
+        --card: #202c24;
+        --card-border: #3a4b3e;
+        --green: #4d8b65;
+        --green-dark: #3d7453;
+        --green-title: #a9d2b1;
+        --input-bg: #18231d;
+        --text: #e4eee6;
+    }
+
+    .stApp {
+        background: var(--bg);
+        color: var(--text);
+    }
+
+    p, label, small {
+        color: var(--text);
+    }
+
+    input {
+        color: var(--text) !important;
+        background: var(--input-bg) !important;
+        -webkit-text-fill-color: var(--text) !important;
+    }
+
+    [data-testid="stForm"] {
+        box-shadow: 0 7px 22px rgba(0,0,0,.2);
+    }
+
+    [data-baseweb="input"],
+    [data-baseweb="base-input"] {
+        background: var(--input-bg) !important;
+        border-color: var(--card-border) !important;
+    }
+}
+
+@media (max-width: 768px) {
+    .block-container {
+        padding: 1rem 4% 2rem 4% !important;
+    }
+
+    [data-testid="stForm"] {
+        padding: 18px;
+    }
+}
+
+</style>
+""")
+
+# =====================================================
+# LOGIN HEADER
+# =====================================================
+
+st.html("""
+<div class="auth-banner">
+    <h2>Մեր համայնքը՝ մեր ապագան</h2>
+    <p>Բարի վերադարձ մեր համայնք։</p>
+</div>
+""")
+
+st.title("Մուտք գործել")
+
+# =====================================================
+# ALREADY LOGGED IN
+# =====================================================
+
+if st.session_state.get("logged_in"):
+
+    user = st.session_state["user"]
+
+    st.success(
+        f"Բարի գալուստ, {user['first_name']} {user['last_name']}։"
+    )
+
+    st.write(f"**Մուտքանուն:** {user['login']}")
+    st.write(f"**Համայնք:** {user['community']}")
+
+    if st.button("Դուրս գալ"):
+        st.session_state.pop("logged_in", None)
+        st.session_state.pop("user", None)
+        st.rerun()
+
+else:
+
+    # =================================================
+    # LOGIN FORM
+    # =================================================
+
+    with st.form("login_form"):
+
+        login = st.text_input(
+            "Մուտքանուն",
+            placeholder="Մուտքագրեք ձեր մուտքանունը"
+        )
+
+        password = st.text_input(
+            "Գաղտնաբառ",
+            type="password"
+        )
+
+        submitted = st.form_submit_button(
+            "Մուտք գործել",
+            use_container_width=True
+        )
+
+    # =================================================
+    # LOGIN VALIDATION
+    # =================================================
+
+    if submitted:
+
+        login = login.strip().lower()
+
+        if not login or not password:
+            st.error("Խնդրում ենք լրացնել բոլոր դաշտերը։")
+
+        else:
+            users = load_users()
+
+            user = next(
+                (
+                    item for item in users
+                    if item.get("login") == login
+                ),
+                None
+            )
+
+            if user and check_password(
+                password,
+                user["salt"],
+                user["password_hash"]
+            ):
+
+                st.session_state["logged_in"] = True
+
+                st.session_state["user"] = {
+                    "login": user["login"],
+                    "first_name": user["first_name"],
+                    "last_name": user["last_name"],
+                    "community": user["community"]
+                }
+
+                st.success(
+                    f"Բարի գալուստ, {user['first_name']}։"
+                )
+
+                st.rerun()
+
+            else:
+                st.error("Մուտքանունը կամ գաղտնաբառը սխալ է։")
+
