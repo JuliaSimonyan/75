@@ -650,7 +650,7 @@ with info_left:
 
 with info_right:
 
-    show_image("community.png", height=200)
+    show_image("image.avif", height=200)
 
 
 # =====================================================
