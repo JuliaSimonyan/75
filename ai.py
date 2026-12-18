@@ -21,7 +21,7 @@ st.set_page_config(
 
 if not st.session_state.get("logged_in", False):
     st.warning("Այս էջից օգտվելու համար նախ պետք է մուտք գործեք։")
-    st.page_link("pages/2_Login.py", label="Անցնել մուտքի էջ")
+    st.page_link("web2.py", label="Անցնել մուտքի էջ")
     st.stop()
 
 # Get the logged-in user's information.
