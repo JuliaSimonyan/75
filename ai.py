@@ -1,5 +1,6 @@
 
 import os
+import hmac
 import streamlit as st
 import requests
 
@@ -15,13 +16,32 @@ st.set_page_config(
 )
 
 # =========================================================
+# LOGIN PROTECTION
+# =========================================================
+
+if not st.session_state.get("logged_in", False):
+    st.warning("Այս էջից օգտվելու համար նախ պետք է մուտք գործեք։")
+    st.page_link("pages/2_Login.py", label="Անցնել մուտքի էջ")
+    st.stop()
+
+# Get the logged-in user's information.
+current_user = st.session_state.get("user", {})
+if not isinstance(current_user, dict):
+    current_user = {}
+
+user_name = (
+    current_user.get("first_name")
+    or current_user.get("login")
+    or "Օգտատեր"
+)
+
+# =========================================================
 # AI CONFIGURATION
 # =========================================================
 
 GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
 
 DEFAULT_GROQ_MODEL = "openai/gpt-oss-20b"
-
 DEFAULT_OLLAMA_MODEL = "llama3.2:1b"
 DEFAULT_OLLAMA_URL = "http://localhost:11434"
 
@@ -82,7 +102,6 @@ def get_ollama_url():
 # =========================================================
 
 def extract_groq_answer(data):
-
     try:
         answer = data["choices"][0]["message"]["content"]
 
@@ -98,7 +117,6 @@ def extract_groq_answer(data):
 
 
 def extract_ollama_answer(data):
-
     try:
         answer = data["message"]["content"]
 
@@ -146,7 +164,6 @@ def groq_request(messages, max_tokens=1800):
     }
 
     try:
-
         response = requests.post(
             GROQ_API_URL,
             headers=headers,
@@ -165,11 +182,7 @@ def groq_request(messages, max_tokens=1800):
         )
 
     except requests.exceptions.RequestException as error:
-        raise AIServiceError(
-            f"Groq կապի սխալ՝ {error}"
-        )
-
-    # HTTP ERROR HANDLING
+        raise AIServiceError(f"Groq կապի սխալ՝ {error}")
 
     if response.status_code == 401:
         raise AIServiceError(
@@ -201,7 +214,6 @@ def groq_request(messages, max_tokens=1800):
 
     try:
         data = response.json()
-
     except ValueError:
         raise AIServiceError(
             "Groq-ը վերադարձրել է անվավեր JSON պատասխան։"
@@ -242,7 +254,6 @@ def ollama_request(messages, max_tokens=1800):
     }
 
     try:
-
         response = requests.post(
             url,
             json=payload,
@@ -261,11 +272,7 @@ def ollama_request(messages, max_tokens=1800):
         )
 
     except requests.exceptions.RequestException as error:
-        raise AIServiceError(
-            f"Ollama կապի սխալ՝ {error}"
-        )
-
-    # HTTP ERROR HANDLING
+        raise AIServiceError(f"Ollama կապի սխալ՝ {error}")
 
     if response.status_code == 404:
         raise AIServiceError(
@@ -286,7 +293,6 @@ def ollama_request(messages, max_tokens=1800):
 
     try:
         data = response.json()
-
     except ValueError:
         raise AIServiceError(
             "Ollama-ը վերադարձրել է անվավեր JSON պատասխան։"
@@ -469,21 +475,15 @@ def process_question(question, provider):
     if not question or not question.strip():
         raise AIServiceError("Հարցը դատարկ է։")
 
-    # STEP 1: Armenian -> English
-
     english_question = translate_to_english(
         question.strip(),
         provider
     )
 
-    # STEP 2: Community problem analysis
-
     english_answer = solve_community_problem(
         english_question,
         provider
     )
-
-    # STEP 3: English -> Armenian
 
     armenian_answer = translate_to_armenian(
         english_answer,
@@ -689,6 +689,43 @@ div.stButton > button:hover,
     }
 }
 
+/* Dark mode support */
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --bg: #18231c;
+        --banner: #26372b;
+        --card: #202e24;
+        --card-border: #3b5140;
+        --green: #477c5a;
+        --green-dark: #376448;
+        --green-title: #c3dec6;
+        --input-bg: #29392e;
+    }
+
+    .stApp {
+        background: var(--bg);
+        color: #e5eee6;
+    }
+
+    .top-banner .sub,
+    p {
+        color: #d0ddd2;
+    }
+
+    label p {
+        color: #c3dec6 !important;
+    }
+
+    textarea {
+        color: #edf5ee !important;
+    }
+
+    [data-testid="stChatMessage"] {
+        color: #edf5ee;
+    }
+}
+
 </style>
 """)
 
@@ -700,7 +737,7 @@ div.stButton > button:hover,
 st.html("""
 <div class="top-banner">
     <span class="brand">
-         Մեր համայնքը՝ մեր ապագան
+        Մեր համայնքը՝ մեր ապագան
     </span>
 
     <span class="sub">
@@ -708,6 +745,23 @@ st.html("""
     </span>
 </div>
 """)
+
+
+# =========================================================
+# USER INFORMATION AND LOGOUT
+# =========================================================
+
+user_col, logout_col = st.columns([5, 1])
+
+with user_col:
+    st.caption(f"Բարի գալուստ, {user_name}։")
+
+with logout_col:
+    if st.button("Ելք", use_container_width=True):
+        st.session_state["logged_in"] = False
+        st.session_state.pop("user", None)
+        st.session_state.pop("chat_history", None)
+        st.switch_page("pages/2_Login.py")
 
 
 # =========================================================
@@ -749,7 +803,7 @@ if "chat_history" not in st.session_state:
 # CHAT HISTORY
 # =========================================================
 
-st.header(" Մեր զրույցը")
+st.header("Մեր զրույցը")
 
 if not st.session_state.chat_history:
 
@@ -842,7 +896,6 @@ if submitted:
             })
 
             st.success("Պատասխանը պատրաստ է։")
-
             st.rerun()
 
         except AIServiceError as error:
@@ -865,7 +918,6 @@ if st.session_state.chat_history:
     if st.button("🗑 Մաքրել զրույցը"):
 
         st.session_state.chat_history = []
-
         st.rerun()
 
 
