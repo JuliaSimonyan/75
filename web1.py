@@ -339,7 +339,7 @@ if submitted:
                 st.info("Այժմ կարող եք մուտք գործել։")
 
                 st.page_link(
-                    "pages/2_Login.py",
+                    "web2.py",
                     label="Մուտք գործել"
                 )
 
